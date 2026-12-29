@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ZC Inversión">
+<meta name="theme-color" content="#07090d">
+<title>ZC Inversión</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="https://lh3.googleusercontent.com/d/1f4ZkN8JahQBUsrSaSBcwR5ALYgC5NvL-=s180">
+<link rel="icon" href="https://lh3.googleusercontent.com/d/1f4ZkN8JahQBUsrSaSBcwR5ALYgC5NvL-=s64">
+<style>
+html,body{margin:0;background:#07090d;color:#e9eef5;font-family:-apple-system,BlinkMacSystemFont,Roboto,sans-serif}
+#boot{padding:120px 24px;text-align:center;color:#8b98aa}
+#boot img{width:96px;height:96px;border-radius:22px;display:block;margin:0 auto 18px}
+#boot form{max-width:280px;margin:18px auto 0;display:flex;flex-direction:column;gap:10px}
+#boot input{font:inherit;font-size:17px;text-align:center;letter-spacing:2px;padding:12px;border-radius:12px;border:1px solid #1e2630;background:#11161d;color:#e9eef5}
+#boot button{font:inherit;font-weight:600;padding:12px;border:0;border-radius:12px;background:#3fd3f2;color:#04121a}
+</style>
+</head>
+<body>
+<div id="boot"><img src="https://lh3.googleusercontent.com/d/1f4ZkN8JahQBUsrSaSBcwR5ALYgC5NvL-=s192" alt=""><div id="msg">Cargando...</div></div>
+<script>
+// ZC Inversión: la pantalla y los datos los sirve Apps Script; aquí solo se carga y se guarda la clave en este móvil.
+var API = 'https://script.google.com/macros/s/AKfycbxACSrQwfno_0jiuXmAelr3G2i6Xkd3awbHqR3yZwl-aIRzmbynWgiSE97zOZY-imZApA/exec';
+var ICONO = 'https://lh3.googleusercontent.com/d/1f4ZkN8JahQBUsrSaSBcwR5ALYgC5NvL-=s192';
+var K = '';
+try { K = localStorage.getItem('zcinv_k') || ''; } catch (e) {}
+
+function pinta(html) {
+  var doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('style').forEach(function (s) { document.head.appendChild(s); });
+  var codigo = '';
+  doc.querySelectorAll('script').forEach(function (sc) { codigo += sc.textContent + '\n'; sc.remove(); });
+  document.body.innerHTML = doc.body.innerHTML;
+  window.__API = API;
+  window.__K = K;
+  (0, eval)(codigo);
+}
+
+function pantalla(texto, conClave) {
+  document.body.innerHTML = '<div id="boot"><img src="' + ICONO + '" alt=""><div id="msg"></div>' +
+    (conClave ? '<form id="f"><input id="k" type="password" autocomplete="current-password" autocapitalize="characters" placeholder="Clave"><button>Entrar</button></form>' : '') + '</div>';
+  document.getElementById('msg').textContent = texto;
+  if (!conClave) return;
+  document.getElementById('f').onsubmit = function (ev) {
+    ev.preventDefault();
+    K = document.getElementById('k').value.trim().toUpperCase();
+    if (!K) return;
+    try { localStorage.setItem('zcinv_k', K); } catch (e) {}
+    pantalla('Cargando...', false);
+    arrancar();
+  };
+}
+
+function arrancar() {
+  var guardada = '';
+  try { guardada = localStorage.getItem('zcinv_ui') || ''; } catch (e) {}
+  // 1) Si el diseño ya está guardado en el móvil, se ve al instante
+  if (guardada) pinta(guardada);
+  // 2) Se pide el diseño al Apps Script; si ha cambiado, se guarda y se recarga una vez
+  fetch(API + '?api=ui&k=' + encodeURIComponent(K))
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      if (d.error) {
+        try { localStorage.removeItem('zcinv_k'); localStorage.removeItem('zcinv_ui'); localStorage.removeItem('zcinv_d'); } catch (e) {}
+        K = '';
+        pantalla(d.error === 'clave' ? 'Clave incorrecta. Escríbela de nuevo.' : 'Error: ' + d.error, true);
+        return;
+      }
+      if (d.r !== guardada) {
+        var ok = false;
+        try { localStorage.setItem('zcinv_ui', d.r); ok = localStorage.getItem('zcinv_ui') === d.r; } catch (e) {}
+        if (!guardada) pinta(d.r);
+        else if (ok) location.reload(); // diseño nuevo: se aplica al momento
+      }
+    })
+    .catch(function (e) {
+      if (!guardada) pantalla('Sin conexión con la app: ' + e.message, false);
+    });
+}
+
+if (K) arrancar(); else pantalla('Clave de la app ZC Inversión', true);
+</script>
+</body>
+</html>
